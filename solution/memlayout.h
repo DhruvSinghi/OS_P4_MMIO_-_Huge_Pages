@@ -18,9 +18,9 @@
 #define HUGE_PAGE_END   0x20000000  // End of reserved region - 512 MB
 
 // Task 2
-// #define DPU_Base1
-// #define DPU_Size1
-// #define DPU_Base2
-// #define DPU_Size2
-// #define SSD_Base
-// #define SSD_Size
+ #define DPU_Base1 0xFE000000
+ #define DPU_Size1 0x00001000
+ #define DPU_Base2 0xFE080000
+ #define DPU_Size2 0x00080000
+ #define SSD_Base  0xFE100000
+ #define SSD_Size  0x00001000

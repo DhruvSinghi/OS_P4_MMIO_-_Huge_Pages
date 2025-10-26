@@ -14,6 +14,7 @@ main(int argc, char **argv)
     {
         printf(1, "XV6_TEST: IO Mapping fails!\n");
     }
+    printf(1, "%x", *vaddr_ssd);
 
   exit();
 }

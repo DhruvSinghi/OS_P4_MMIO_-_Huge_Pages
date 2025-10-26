@@ -82,6 +82,23 @@ mappages(pde_t *pgdir, void *va, uint size, uint pa, int perm)
 int
 hpmappages(pde_t *pgdir, void *va, uint size, uint pa, int perm){
 // Task 3
+  char *a, *last;
+  pde_t *pde;
+
+  a = (char*)HPROUNDDOWN((uint)va);
+  last = (char*)HPROUNDDOWN(((uint)va) + size - 1);
+
+  for(;;)
+  {
+    pde = &pgdir[PDX(a)];
+    if(*pde & PTE_P)
+      panic("remap");
+    *pde = pa | perm | PTE_P | PTE_PS;
+    if(a == last)
+      break;
+    a += HPSIZE;
+    pa += HPSIZE;
+  }
   return 0;
 }
 
@@ -261,24 +278,34 @@ allocuvm(pde_t *pgdir, uint oldsz, uint newsz)
 int
 deallocuvm(pde_t *pgdir, uint oldsz, uint newsz)
 {
+  pde_t *pde;
   pte_t *pte;
   uint a, pa;
 
   if(newsz >= oldsz)
     return oldsz;
 
-  a = PGROUNDUP(newsz);
+  a = PGROUNDUP(newsz); //IS THIS OKAY?
   for(; a  < oldsz; a += PGSIZE){
-    pte = walkpgdir(pgdir, (char*)a, 0);
-    if(!pte)
+    pde = &pgdir[PDX(a)];
+    if((*pde & PTE_PS) == 0){
+      pte = walkpgdir(pgdir, (char*)a, 0);
+      if(!pte)
+        a = PGADDR(PDX(a) + 1, 0, 0) - PGSIZE;
+      else if((*pte & PTE_P) != 0){
+        pa = PTE_ADDR(*pte);
+        if(pa == 0)
+          panic("kfree");
+        char *v = P2V(pa);
+        if((*pte & PTE_DEV) == 0)
+        kfree(v);
+        *pte = 0;
+      }
+    }
+    else
+    {
+      *pde = 0;
       a = PGADDR(PDX(a) + 1, 0, 0) - PGSIZE;
-    else if((*pte & PTE_P) != 0){
-      pa = PTE_ADDR(*pte);
-      if(pa == 0)
-        panic("kfree");
-      char *v = P2V(pa);
-      kfree(v);
-      *pte = 0;
     }
   }
   return newsz;
@@ -296,8 +323,10 @@ freevm(pde_t *pgdir)
   deallocuvm(pgdir, KERNBASE, 0);
   for(i = 0; i < NPDENTRIES; i++){
     if(pgdir[i] & PTE_P){
-      char * v = P2V(PTE_ADDR(pgdir[i]));
-      kfree(v);
+      if((pgdir[i] & PTE_PS) == 0){
+        char * v = P2V(PTE_ADDR(pgdir[i]));
+        kfree(v);
+      }
     }
   }
   kfree((char*)pgdir);
